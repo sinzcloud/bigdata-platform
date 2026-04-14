@@ -1,0 +1,146 @@
+version: '3.8'
+
+x-hbase-env: &hbase-env
+  HBASE_CONF_hbase_rootdir: hdfs://namenode:9000/hbase
+  HBASE_CONF_hbase_cluster_distributed: "true"
+  HBASE_CONF_hbase_zookeeper_quorum: hbase-zookeeper
+  HBASE_CONF_hbase_zookeeper_property_clientPort: 2181
+  HBASE_CONF_hbase_master: hbase-master:16000
+  HBASE_CONF_hbase_master_hostname: hbase-master
+  HBASE_CONF_hbase_master_port: 16000
+  HBASE_CONF_hbase_master_info_port: 16010
+  HBASE_CONF_hbase_regionserver_hostname: hbase-regionserver
+  HBASE_CONF_hbase_regionserver_port: 16020
+  HBASE_CONF_hbase_regionserver_info_port: 16030
+  HBASE_MANAGES_ZK: "false"
+
+services:
+  namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    container_name: namenode
+    networks:
+      - bigdata_bigdata-network
+    ports:
+      - "9870:9870"
+      - "9000:9000"
+    environment:
+      - CLUSTER_NAME=test
+    env_file:
+      - ./hadoop.env
+
+  datanode:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: datanode
+    networks:
+      - bigdata_bigdata-network
+    depends_on:
+      - namenode
+    env_file:
+      - ./hadoop.env
+
+  hive-server:
+    image: bde2020/hive:2.3.2-postgresql-metastore
+    container_name: hive-server
+    networks:
+      - bigdata_bigdata-network
+    depends_on:
+      - hive-metastore
+    env_file:
+      - ./hadoop.env
+    environment:
+      HIVE_CORE_CONF_javax_jdo_option_ConnectionURL: "jdbc:postgresql://hive-metastore-postgresql/metastore"
+      SERVICE_PRECONDITION: "hive-metastore:9083"
+      HIVE_SITE_CONF_datanucleus_autoCreateSchema: "true"
+      HIVE_SITE_CONF_hive_metastore_schema_verification: "false"
+      HIVE_SITE_CONF_datanucleus_schema_autoCreateTables: "true"
+      HIVE_SITE_CONF_datanucleus_schema_autoCreateAll: "true"
+    ports:
+      - "10000:10000"
+    volumes:
+      - ./hive-warehouse:/opt/hive/scripts
+
+  hive-metastore:
+    image: bde2020/hive:2.3.2-postgresql-metastore
+    container_name: hive-metastore
+    networks:
+      - bigdata_bigdata-network
+    env_file:
+      - ./hadoop.env
+    command: /opt/hive/bin/hive --service metastore
+    environment:
+      SERVICE_PRECONDITION: "namenode:9870 datanode:9864 hive-metastore-postgresql:5432"
+      HIVE_SITE_CONF_datanucleus_autoCreateSchema: "true"
+      HIVE_SITE_CONF_hive_metastore_schema_verification: "false"
+      HIVE_SITE_CONF_datanucleus_schema_autoCreateTables: "true"
+      HIVE_SITE_CONF_datanucleus_schema_autoCreateAll: "true"
+    ports:
+      - "9083:9083"
+
+  hive-metastore-postgresql:
+    image: bde2020/hive-metastore-postgresql:2.3.0
+    container_name: hive-metastore-postgresql
+    networks:
+      - bigdata_bigdata-network
+
+  hbase-zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.0
+    container_name: hbase-zookeeper
+    restart: unless-stopped
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    ports:
+      - "2182:2181"
+    networks:
+      - bigdata_bigdata-network
+
+  hbase-master:
+    image: bde2020/hbase-master:latest
+    container_name: hbase-master
+    depends_on:
+      - namenode
+      - hbase-zookeeper
+    environment:
+      <<: *hbase-env
+      HBASE_MASTER_OPTS: -Dhadoop.home.dir=/hadoop -Dhbase.master.dns.interface=eth0
+      SERVICE_PRECONDITION: "namenode:9870 datanode:9864 hbase-zookeeper:2181"
+    ports:
+      - "16010:16010"
+    restart: unless-stopped
+    networks:
+      - bigdata_bigdata-network
+
+  hbase-regionserver:
+    image: bde2020/hbase-regionserver:latest
+    container_name: hbase-regionserver
+    depends_on:
+      - hbase-master
+    environment:
+      <<: *hbase-env
+      HBASE_REGIONSERVER_OPTS: -Dhadoop.home.dir=/hadoop -Dhbase.regionserver.dns.interface=eth0
+      SERVICE_PRECONDITION: "namenode:9870 datanode:9864 hbase-zookeeper:2181 hbase-master:16010"
+    ports:
+      - "16020:16020"
+    restart: unless-stopped
+    networks:
+      - bigdata_bigdata-network
+
+  flume:
+    image: bde2020/flume:latest
+    container_name: flume
+    depends_on:
+      - hive-server
+    restart: unless-stopped
+    volumes:
+      - ./hive-warehouse/flume-kafka-to-hdfs.conf:/opt/flume/conf/flume-kafka-to-hdfs.conf:ro
+    command: >
+      bash -c "/app/bin/flume-ng agent --conf /opt/flume/conf --conf-file /opt/flume/conf/flume-kafka-to-hdfs.conf --name a1 -Dflume.root.logger=INFO,console"
+    networks:
+      - bigdata_bigdata-network
+      - bigdata-network
+
+networks:
+  bigdata_bigdata-network:
+    driver: bridge
+  bigdata-network:
+    external: true

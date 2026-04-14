@@ -1,0 +1,14 @@
+kafka:
+  bootstrap:
+    servers: localhost:9092
+  topic: user_behavior_logs
+  group:
+    id: flink-compute-group-v2
+
+redis:
+  host: localhost
+  port: 6379
+
+window:
+  size:
+    minutes: 1

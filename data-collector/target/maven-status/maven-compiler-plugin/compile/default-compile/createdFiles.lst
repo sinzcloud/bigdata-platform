@@ -1,0 +1,4 @@
+com\bigdata\collector\controller\LogCollectorController.class
+com\bigdata\collector\model\UserBehavior.class
+com\bigdata\collector\service\KafkaProducerService.class
+com\bigdata\collector\DataCollectorApplication.class

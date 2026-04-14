@@ -1,0 +1,7 @@
+com\bigdata\service\controller\DashboardController.class
+com\bigdata\service\service\OfflineSampleDataService.class
+com\bigdata\service\model\OfflineMetric.class
+com\bigdata\service\DataServiceApplication.class
+com\bigdata\service\config\HBaseConfig.class
+com\bigdata\service\service\HBaseMetricsService.class
+com\bigdata\service\config\HiveConfig.class

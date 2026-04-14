@@ -1,0 +1,31 @@
+server:
+  port: 9090
+
+spring:
+  application:
+    name: data-service
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+
+hive:
+  url: jdbc:hive2://127.0.0.1:10000/bigdata_warehouse
+  driver-class-name: org.apache.hive.jdbc.HiveDriver
+  username: hive
+  password:
+hbase:
+  zookeeper:
+    quorum: ${HBASE_ZK_QUORUM:127.0.0.1}
+    client-port: ${HBASE_ZK_CLIENT_PORT:2182}
+  table:
+    metrics: dws_metrics
+  metrics:
+    fetch-timeout-ms: 4000
+hadoop:
+  home-dir: C:\hadoop
